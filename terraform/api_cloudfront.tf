@@ -30,7 +30,11 @@ resource "aws_cloudfront_distribution" "api" {
     minimum_protocol_version       = "TLSv1.2_2021"
   }
 
-  restrictions { geo_restriction { restriction_type = "none" } }
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
 
   price_class = "PriceClass_100"
 }

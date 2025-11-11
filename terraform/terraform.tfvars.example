@@ -1,0 +1,23 @@
+# Example terraform.tfvars file
+# Copy this to terraform.tfvars and update with your values
+
+project              = "demo-terraform"
+region               = "ap-southeast-1"
+domain_name          = "your-domain.com"                    # Thay bằng domain của bạn
+frontend_bucket_name = "your-domain-frontend-bucket"       # Tên unique cho S3 bucket
+backend_ami_id       = "ami-0c02fb55956c7d316"            # Amazon Linux 2 AMI (update theo region)
+backend_port         = 3000
+desired_capacity     = 2
+min_size             = 1
+max_size             = 4
+multi_az_nat         = false                               # true để có HA cao hơn nhưng tốn phí hơn
+
+# RDS settings
+db_instance_class    = "db.t3.micro"                      # Free tier
+db_allocated_storage = 20
+db_name              = "appdb"
+db_username          = "admin"
+
+# Instance settings  
+instance_type        = "t3.micro"                         # Free tier
+key_pair_name        = "your-key-pair"                    # EC2 Key Pair name (tạo trước trong AWS Console)

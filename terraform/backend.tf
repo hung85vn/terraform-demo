@@ -88,7 +88,10 @@ resource "aws_lb_listener" "http" {
 data "aws_iam_policy_document" "instance_assume" {
   statement {
     effect = "Allow"
-    principals { type = "Service" identifiers = ["ec2.amazonaws.com"] }
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
     actions = ["sts:AssumeRole"]
   }
 }
