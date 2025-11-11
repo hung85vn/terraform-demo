@@ -42,6 +42,13 @@ variable "backend_instance_type" {
 variable "backend_ami_id" {
   description = "AMI ID for backend instances (pre-baked app or bootstrap script)"
   type        = string
+  default     = ""
+}
+
+variable "custom_ami_id" {
+  description = "Custom AMI ID with Docker pre-installed (recommended for production)"
+  type        = string
+  default     = ""
 }
 
 variable "backend_port" {
@@ -88,6 +95,24 @@ variable "db_allocated_storage" {
 
 variable "db_multi_az" {
   description = "Enable Multi-AZ for RDS"
+  type        = bool
+  default     = false
+}
+
+variable "db_engine_version" {
+  description = "MySQL engine version for RDS"
+  type        = string
+  default     = "8.0"
+}
+
+variable "db_skip_final_snapshot" {
+  description = "Skip final snapshot on RDS deletion"
+  type        = bool
+  default     = true
+}
+
+variable "db_deletion_protection" {
+  description = "Enable deletion protection for RDS"
   type        = bool
   default     = false
 }

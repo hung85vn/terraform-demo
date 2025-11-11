@@ -20,6 +20,15 @@ resource "aws_security_group_rule" "alb_http_in" {
   cidr_blocks       = ["0.0.0.0/0"]
 }
 
+resource "aws_security_group_rule" "alb_https_in" {
+  type              = "ingress"
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
+  security_group_id = aws_security_group.alb.id
+  cidr_blocks       = ["0.0.0.0/0"]
+}
+
 
 resource "aws_security_group" "app" {
   name        = "${var.project}-app-sg"
@@ -32,6 +41,13 @@ resource "aws_security_group" "app" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  egress {
+    from_port                = 3306
+    to_port                  = 3306
+    protocol                 = "tcp"
+    security_groups          = [data.aws_security_group.db_proxy.id]
+  }
 }
 
 resource "aws_security_group_rule" "app_ingress_from_alb" {
@@ -43,14 +59,8 @@ resource "aws_security_group_rule" "app_ingress_from_alb" {
   source_security_group_id = aws_security_group.alb.id
 }
 
-# Allow app instances to reach RDS Proxy on 3306
-resource "aws_security_group_rule" "app_egress_db_proxy" {
-  type                          = "egress"
-  from_port                     = 3306
-  to_port                       = 3306
-  protocol                      = "tcp"
-  security_group_id             = aws_security_group.app.id
-  destination_security_group_id = aws_security_group.db_proxy.id
+data "aws_security_group" "db_proxy" {
+  name = "${var.project}-db-proxy-sg"
 }
 
 resource "aws_lb" "app" {
@@ -59,7 +69,7 @@ resource "aws_lb" "app" {
   internal           = false
   security_groups    = [aws_security_group.alb.id]
   subnets            = [for s in aws_subnet.public : s.id]
-  tags = { Name = "${var.project}-alb" }
+  tags               = { Name = "${var.project}-alb" }
 }
 
 resource "aws_lb_target_group" "app" {
@@ -75,20 +85,40 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
-resource "aws_lb_listener" "http" {
+resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.app.arn
-  port              = 80
-  protocol          = "HTTP"
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-2016-08"
+  certificate_arn   = aws_acm_certificate.cf.arn
+
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app.arn
   }
 }
 
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.app.arn
+  port              = 80
+  protocol          = "HTTP"
+  default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
 data "aws_iam_policy_document" "instance_assume" {
   statement {
     effect = "Allow"
-    principals { type = "Service" identifiers = ["ec2.amazonaws.com"] }
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
     actions = ["sts:AssumeRole"]
   }
 }
@@ -110,6 +140,8 @@ resource "aws_iam_instance_profile" "instance" {
 
 locals {
   backend_env_flags = join(" ", [for k, v in var.backend_env_vars : "-e ${k}=${v}"])
+  # For production, it is recommended to use a custom AMI with Docker pre-installed
+  # to improve instance launch times and reliability.
   user_data = <<-EOT
               #!/bin/bash
               set -eux
