@@ -1,7 +1,7 @@
 resource "aws_s3_bucket" "frontend" {
   bucket        = var.frontend_bucket_name
   force_destroy = true
-  tags = { Name = "${var.project}-frontend" }
+  tags          = { Name = "${var.project}-frontend" }
 }
 
 resource "aws_s3_bucket_public_access_block" "frontend" {
@@ -52,8 +52,8 @@ resource "aws_cloudfront_distribution" "frontend" {
   aliases    = [var.domain_name]
 
   origin {
-    domain_name = aws_s3_bucket.frontend.bucket_regional_domain_name
-    origin_id   = "s3-frontend"
+    domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
+    origin_id                = "s3-frontend"
     origin_access_control_id = aws_cloudfront_origin_access_control.s3_oac.id
   }
 
@@ -69,9 +69,9 @@ resource "aws_cloudfront_distribution" "frontend" {
   default_root_object = "index.html"
 
   viewer_certificate {
-    acm_certificate_arn            = aws_acm_certificate.cf.arn
-    ssl_support_method             = "sni-only"
-    minimum_protocol_version       = "TLSv1.2_2021"
+    acm_certificate_arn      = aws_acm_certificate.cf.arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
 
   restrictions {

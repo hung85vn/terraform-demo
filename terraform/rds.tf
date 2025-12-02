@@ -1,7 +1,7 @@
 resource "random_password" "db" {
   length           = 20
   special          = true
-  override_characters = "!#$%&*+-=?"
+  override_special = "!#$%&*+-=?"
 }
 
 resource "aws_db_subnet_group" "db" {
@@ -27,6 +27,13 @@ resource "aws_security_group" "db_proxy" {
   name        = "${var.project}-db-proxy-sg"
   description = "RDS Proxy security group"
   vpc_id      = aws_vpc.main.id
+
+  egress {
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [aws_security_group.db.id]
+  }
 }
 
 resource "aws_security_group_rule" "db_ingress_from_proxy" {
@@ -39,28 +46,23 @@ resource "aws_security_group_rule" "db_ingress_from_proxy" {
 }
 
 
+data "aws_security_group" "app" {
+  name = "${var.project}-app-sg"
+}
+
 resource "aws_security_group_rule" "proxy_ingress_from_app" {
   type                     = "ingress"
   from_port                = 3306
   to_port                  = 3306
   protocol                 = "tcp"
   security_group_id        = aws_security_group.db_proxy.id
-  source_security_group_id = aws_security_group.app.id
-}
-
-resource "aws_security_group_rule" "proxy_egress_db" {
-  type                            = "egress"
-  from_port                       = 3306
-  to_port                         = 3306
-  protocol                        = "tcp"
-  security_group_id               = aws_security_group.db_proxy.id
-  destination_security_group_id   = aws_security_group.db.id
+  source_security_group_id = data.aws_security_group.app.id
 }
 
 resource "aws_db_instance" "mysql" {
   identifier                 = "${var.project}-mysql"
   engine                     = "mysql"
-  engine_version             = "8.0"
+  engine_version             = var.db_engine_version
   instance_class             = var.db_instance_class
   allocated_storage          = var.db_allocated_storage
   db_name                    = replace(var.project, "-", "_")
@@ -70,14 +72,14 @@ resource "aws_db_instance" "mysql" {
   vpc_security_group_ids     = [aws_security_group.db.id]
   multi_az                   = var.db_multi_az
   publicly_accessible        = false
-  skip_final_snapshot        = true
-  deletion_protection        = false
+  skip_final_snapshot        = var.db_skip_final_snapshot
+  deletion_protection        = var.db_deletion_protection
   auto_minor_version_upgrade = true
   storage_encrypted          = true
   backup_retention_period    = 30
   backup_window              = "03:00-04:00"
   maintenance_window         = "sun:04:00-sun:05:00"
-  tags = { Name = "${var.project}-mysql" }
+  tags                       = { Name = "${var.project}-mysql" }
 }
 
 # Store DB master credentials in Secrets Manager (JSON)
@@ -86,7 +88,7 @@ resource "aws_secretsmanager_secret" "db" {
 }
 
 resource "aws_secretsmanager_secret_version" "db" {
-  secret_id     = aws_secretsmanager_secret.db.id
+  secret_id = aws_secretsmanager_secret.db.id
   secret_string = jsonencode({
     username = var.db_username,
     password = random_password.db.result,
@@ -110,9 +112,9 @@ resource "aws_iam_role" "rds_proxy" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17",
     Statement = [{
-      Effect = "Allow",
+      Effect    = "Allow",
       Principal = { Service = "rds.amazonaws.com" },
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }

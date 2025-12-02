@@ -11,7 +11,7 @@ data "aws_availability_zones" "available" {}
 
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
-  tags = { Name = "${var.project}-igw" }
+  tags   = { Name = "${var.project}-igw" }
 }
 
 locals {
@@ -20,27 +20,27 @@ locals {
 }
 
 resource "aws_subnet" "public" {
-  for_each = { for idx, cidr in var.public_subnets : idx => cidr }
+  for_each                = { for idx, cidr in var.public_subnets : idx => cidr }
   vpc_id                  = aws_vpc.main.id
   cidr_block              = each.value
   availability_zone       = data.aws_availability_zones.available.names[tonumber(each.key)]
   map_public_ip_on_launch = true
-  tags = { Name = "${var.project}-public-${each.key}" }
+  tags                    = { Name = "${var.project}-public-${each.key}" }
 }
 
 resource "aws_subnet" "private" {
-  for_each = { for idx, cidr in var.private_subnets : idx => cidr }
+  for_each          = { for idx, cidr in var.private_subnets : idx => cidr }
   vpc_id            = aws_vpc.main.id
   cidr_block        = each.value
   availability_zone = data.aws_availability_zones.available.names[tonumber(each.key)]
-  tags = { Name = "${var.project}-private-${each.key}" }
+  tags              = { Name = "${var.project}-private-${each.key}" }
 }
 
 resource "aws_eip" "nat" {
   count      = var.enable_nat_gateway ? (var.multi_az_nat ? length(local.public_subnet_ids) : 1) : 0
   domain     = "vpc"
   depends_on = [aws_internet_gateway.igw]
-  tags = { Name = "${var.project}-nat-eip-${count.index}" }
+  tags       = { Name = "${var.project}-nat-eip-${count.index}" }
 }
 
 resource "aws_nat_gateway" "nat" {
@@ -63,13 +63,13 @@ resource "aws_route" "public_inet" {
 }
 
 resource "aws_route_table_association" "public" {
-  for_each      = aws_subnet.public
-  subnet_id     = each.value.id
+  for_each       = aws_subnet.public
+  subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
 }
 
 resource "aws_route_table" "private" {
-  count = var.multi_az_nat ? 0 : 1
+  count  = var.multi_az_nat ? 0 : 1
   vpc_id = aws_vpc.main.id
   tags   = { Name = "${var.project}-private-rt" }
 }
@@ -89,7 +89,7 @@ resource "aws_route_table_association" "private" {
 
 # Per-AZ private route tables when multi_az_nat is enabled
 resource "aws_route_table" "private_az" {
-  count = var.multi_az_nat ? length(local.private_subnet_ids) : 0
+  count  = var.multi_az_nat ? length(local.private_subnet_ids) : 0
   vpc_id = aws_vpc.main.id
   tags   = { Name = "${var.project}-private-rt-${count.index}" }
 }
@@ -102,7 +102,7 @@ resource "aws_route" "private_nat_az" {
 }
 
 resource "aws_route_table_association" "private_az" {
-  count      = var.multi_az_nat ? length(local.private_subnet_ids) : 0
-  subnet_id  = local.private_subnet_ids[count.index]
+  count          = var.multi_az_nat ? length(local.private_subnet_ids) : 0
+  subnet_id      = local.private_subnet_ids[count.index]
   route_table_id = aws_route_table.private_az[count.index].id
 }
